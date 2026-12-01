@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#B71C1C">
+  <title>Yachay Quechua · Realidad aumentada</title>
+  <!-- model-viewer de Google: RA con WebXR en Chrome para Android; Scene Viewer como respaldo. -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --rojo: #D32F2F;
+      --rojo-oscuro: #B71C1C;
+      --fondo: #121212;
+      --superficie: #1E1E1E;
+      --texto: #FFFFFF;
+      --texto-suave: rgba(255, 255, 255, 0.72);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+    header {
+      padding: calc(16px + env(safe-area-inset-top)) 20px 14px;
+      background: linear-gradient(135deg, var(--rojo), var(--rojo-oscuro));
+    }
+    .marca {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    h1 {
+      margin: 6px 0 2px;
+      font-size: 34px;
+      line-height: 1.1;
+      word-break: break-word;
+    }
+    .traduccion {
+      margin: 0;
+      font-size: 18px;
+      color: var(--texto-suave);
+    }
+    model-viewer {
+      display: block;
+      width: 100%;
+      flex: 1;
+      min-height: 56vh;
+      background: radial-gradient(circle at 50% 40%, #2b2b2b, var(--fondo) 72%);
+      --progress-bar-color: var(--rojo);
+      --progress-bar-height: 4px;
+    }
+    #boton-ra {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      padding: 14px 26px;
+      border: none;
+      border-radius: 999px;
+      background: var(--rojo);
+      color: #FFFFFF;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    #boton-ra:active { background: var(--rojo-oscuro); }
+    .panel {
+      padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+      background: var(--superficie);
+    }
+    .aviso {
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .aviso.error {
+      background: rgba(211, 47, 47, 0.18);
+      border: 1px solid rgba(211, 47, 47, 0.6);
+    }
+    .aviso.info {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    ol {
+      margin: 0;
+      padding-left: 22px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--texto-suave);
+    }
+    ol strong { color: var(--texto); }
+    .volver {
+      margin: 14px 0 0;
+      font-size: 13px;
+      color: var(--texto-suave);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="marca">Yachay Quechua · Realidad aumentada</div>
+    <h1 id="palabra">Yachay</h1>
+    <p class="traduccion" id="traduccion"></p>
+  </header>
+
+  <model-viewer id="visor"
+                ar
+                ar-modes="webxr scene-viewer"
+                ar-placement="floor"
+                camera-controls
+                touch-action="pan-y"
+                auto-rotate
+                shadow-intensity="1"
+                environment-image="neutral">
+    <button slot="ar-button" id="boton-ra">Ver en tu espacio</button>
+  </model-viewer>
+
+  <section class="panel">
+    <p class="aviso" id="aviso" role="status" hidden></p>
+    <ol id="pasos">
+      <li>Toca <strong>Ver en tu espacio</strong> y permite el uso de la cámara.</li>
+      <li>Apunta al piso y mueve el teléfono despacio hasta que aparezca el modelo.</li>
+      <li>Arrástralo con un dedo para moverlo y gíralo con dos dedos.</li>
+    </ol>
+    <p class="volver">Cuando termines, usa el botón Atrás del teléfono para volver a Yachay.</p>
+  </section>
+
+  <script type="module">
+    // Solo se aceptan modelos del bucket de Yachay Quechua (carpeta models/).
+    const PREFIJO_PERMITIDO =
+      'https://firebasestorage.googleapis.com/v0/b/ra-quechua-app.firebasestorage.app/o/models%2F';
+
+    const params = new URLSearchParams(window.location.search);
+    const src = params.get('src') || '';
+    const quechua = params.get('q') || '';
+    const espanol = params.get('es') || '';
+
+    const visor = document.getElementById('visor');
+    const aviso = document.getElementById('aviso');
+    const pasos = document.getElementById('pasos');
+
+    function mostrarAviso(texto, tipo) {
+      aviso.textContent = texto;
+      aviso.className = 'aviso ' + tipo;
+      aviso.hidden = false;
+    }
+
+    if (quechua) {
+      document.getElementById('palabra').textContent = quechua;
+      document.title = quechua + ' · Yachay Quechua';
+    }
+    if (espanol) {
+      document.getElementById('traduccion').textContent = espanol;
+    }
+
+    if (!src.startsWith(PREFIJO_PERMITIDO)) {
+      visor.removeAttribute('ar');
+      pasos.hidden = true;
+      mostrarAviso('Este enlace no contiene un modelo válido de Yachay Quechua. Ábrelo desde la app.', 'error');
+    } else {
+      const descripcion = [quechua, espanol].filter(Boolean).join(' — ');
+      visor.setAttribute('alt', descripcion || 'Modelo 3D de Yachay Quechua');
+      visor.setAttribute('src', src);
+    }
+
+    visor.addEventListener('load', () => {
+      // canActivateAR se resuelve de forma asíncrona: se revisa con un pequeño margen.
+      setTimeout(() => {
+        if (!visor.canActivateAR) {
+          pasos.hidden = true;
+          mostrarAviso('Este navegador no puede abrir la realidad aumentada. Abre el enlace en Google Chrome y verifica que Google Play Services para AR esté instalado.', 'info');
+        }
+      }, 2000);
+    });
+
+    visor.addEventListener('error', () => {
+      mostrarAviso('No se pudo cargar el modelo. Revisa tu conexión a internet e inténtalo de nuevo.', 'error');
+    });
+
+    visor.addEventListener('ar-status', (event) => {
+      if (event.detail.status === 'failed') {
+        mostrarAviso('No se pudo iniciar la realidad aumentada. Revisa que Chrome tenga permiso de cámara y que Google Play Services para AR esté actualizado.', 'error');
+      }
+    });
+  </script>
+</body>
+</html>
